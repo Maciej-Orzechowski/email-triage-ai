@@ -4,6 +4,8 @@ Scheduled Gmail triage tool built with Python, Google Gemini API, Gmail API (OAu
 
 On each run, it pulls unread inbox messages that have not been processed yet, classifies them with Gemini into a typed Pydantic schema (category, priority 1-5, short summary, action flag, deadline), applies the matching `AI/*` label in Gmail, and posts a prioritized summary embed to Discord.
 
+![Discord Digest Example](docs/discord-digest.png)
+
 ## How it works
 
 ```mermaid

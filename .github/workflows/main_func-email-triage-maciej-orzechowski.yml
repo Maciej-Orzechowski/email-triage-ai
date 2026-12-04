@@ -29,7 +29,7 @@ jobs:
         run: pip install --target=".python_packages/lib/site-packages" -r requirements.txt
 
       - name: Zip artifact for deployment
-        run: zip -r release.zip . -x ".git/*" ".github/*" "tests/*" "pytest.ini" "requirements-dev.txt"
+        run: zip -r release.zip . -x ".git/*" ".github/*" "tests/*" "docs/*" "pytest.ini" "requirements-dev.txt"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
