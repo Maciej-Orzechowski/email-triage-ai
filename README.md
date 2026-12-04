@@ -60,7 +60,7 @@ flowchart LR
 2. Copy `.env.example` to `.env` and fill in:
    - `GEMINI_API_KEY` (from Google AI Studio)
    - `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`)
-   - `DISCORD_WEBHOOK_URL`
+   - `DISCORD_WEBHOOK_URL` (optional; omit to apply Gmail labels only)
    - `MAX_EMAILS_PER_RUN` (default: `10`)
 
 3. Set up Gmail API OAuth2:
@@ -91,7 +91,7 @@ The repository is configured for Azure Functions v2 (Python 3.12, Flex Consumpti
 2. Configure Application Settings:
    - `GEMINI_API_KEY`
    - `GEMINI_MODEL` (e.g. `gemini-3.5-flash-lite`)
-   - `DISCORD_WEBHOOK_URL`
+   - `DISCORD_WEBHOOK_URL` (optional; omit to apply Gmail labels only)
    - `MAX_EMAILS_PER_RUN` (e.g. `20`)
    - `TRIAGE_SCHEDULE` (NCrontab expression in UTC - Flex Consumption on Linux evaluates timers in UTC and does not support `WEBSITE_TIME_ZONE`, e.g. `0 0 8 * * *` for 08:00 UTC)
    - `GMAIL_TOKEN_JSON` (full JSON content of your locally generated `token.json`)

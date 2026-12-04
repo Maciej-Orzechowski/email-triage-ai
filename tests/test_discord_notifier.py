@@ -1,3 +1,4 @@
+import traceback
 import pytest
 import requests
 
@@ -103,3 +104,20 @@ def test_notifier_error_does_not_leak_webhook_url(monkeypatch: pytest.MonkeyPatc
 
     assert secret_url not in str(exc_info.value)
     assert "super-secret-token" not in str(exc_info.value)
+
+
+def test_notifier_connection_error_does_not_leak_webhook_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    secret_url = "https://discord.com/api/webhooks/123456/super-secret-token"
+
+    def _raise_conn_error(*args, **kwargs):
+        raise requests.ConnectionError(f"Failed to connect to {secret_url}")
+
+    monkeypatch.setattr(requests, "post", _raise_conn_error)
+    notifier = DiscordNotifier(webhook_url=secret_url)
+
+    with pytest.raises(RuntimeError, match="ConnectionError") as exc_info:
+        notifier.send_digest([_sample_pair(3)])
+
+    formatted = "".join(traceback.format_exception(exc_info.value))
+    assert secret_url not in formatted
+    assert "super-secret-token" not in formatted
