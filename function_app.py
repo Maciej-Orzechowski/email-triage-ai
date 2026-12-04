@@ -14,7 +14,6 @@ from email_triage.pipeline import run_triage
 app = func.FunctionApp()
 
 
-# Runs daily at 08:00 UTC (override via TRIAGE_SCHEDULE app setting).
 @app.timer_trigger(
     schedule="%TRIAGE_SCHEDULE%",
     arg_name="timer",
