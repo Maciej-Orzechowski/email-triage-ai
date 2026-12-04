@@ -2,7 +2,7 @@
 
 Scheduled Gmail triage tool built with Python, Google Gemini API, Gmail API (OAuth2), Discord Webhooks, and Microsoft Azure Functions.
 
-On each run, it pulls unread inbox messages that have not been processed yet, classifies them with Gemini into a typed Pydantic schema (category, priority 1-5, short summary, action flag, deadline), applies the matching `AI/*` label in Gmail, and posts a prioritized summary embed to Discord.
+On each run, it pulls unread inbox messages that have not been processed yet, classifies them with Gemini into a typed Pydantic schema (category, priority 1-5, short summary, action flag, deadline), posts a prioritized summary embed to Discord, and then applies the matching `AI/*` label in Gmail.
 
 ![Discord Digest Example](docs/discord-digest.png)
 
@@ -12,8 +12,8 @@ On each run, it pulls unread inbox messages that have not been processed yet, cl
 flowchart LR
     Timer["Azure Functions Timer / CLI"] --> GmailRead["Gmail API (OAuth2)<br/>Unread inbox messages"]
     GmailRead --> Gemini["Gemini API<br/>JSON response_schema (Pydantic)"]
-    Gemini --> GmailLabel["Gmail API<br/>Add AI/* label"]
     Gemini --> Discord["Discord Webhook<br/>Prioritized digest"]
+    Discord --> GmailLabel["Gmail API<br/>Add AI/* label"]
 ```
 
 - Uses Pydantic models (`EmailAnalysis`, `EmailCategory`) as the Gemini `response_schema`, so responses are validated before any side effects happen.

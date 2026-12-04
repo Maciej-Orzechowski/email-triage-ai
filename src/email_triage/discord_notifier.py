@@ -9,7 +9,7 @@ COLOR_URGENT = 0xE74C3C
 COLOR_IMPORTANT = 0xF39C12
 COLOR_NORMAL = 0x3498DB
 
-# Discord enforces max 25 fields and 6000 total characters per embed.
+# Discord enforces max 25 fields per embed and 6000 total embed characters per message.
 MAX_FIELDS_PER_EMBED = 25
 MAX_CHARS_PER_EMBED = 5500
 
