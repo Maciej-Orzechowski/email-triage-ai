@@ -66,10 +66,11 @@ class GmailClient:
         self,
         credentials_path: Path = Path("credentials.json"),
         token_path: Path = Path("token.json"),
+        service: Any | None = None,
     ) -> None:
         self._credentials_path = credentials_path
         self._token_path = token_path
-        self._service = self._build_service()
+        self._service = service if service is not None else self._build_service()
         self._label_cache: dict[str, str] | None = None
 
     def _load_credentials(self) -> Credentials:
@@ -83,11 +84,22 @@ class GmailClient:
 
         if creds and creds.expired and creds.refresh_token:
             logger.info("Refreshing expired OAuth2 token")
-            creds.refresh(Request())
+            try:
+                creds.refresh(Request())
+            except Exception as exc:
+                if token_env:
+                    raise RuntimeError(
+                        "Failed to refresh GMAIL_TOKEN_JSON. Regenerate token.json locally and update the app setting."
+                    ) from exc
+                raise
             if not token_env:
                 self._token_path.write_text(creds.to_json(), encoding="utf-8")
 
         if not creds or not creds.valid:
+            if token_env:
+                raise RuntimeError(
+                    "GMAIL_TOKEN_JSON is invalid or missing a refresh token. Regenerate token.json locally."
+                )
             if not self._credentials_path.exists():
                 raise FileNotFoundError(f"Missing {self._credentials_path}.")
             flow = InstalledAppFlow.from_client_secrets_file(str(self._credentials_path), SCOPES)
@@ -99,70 +111,82 @@ class GmailClient:
     def _build_service(self) -> Any:
         return build("gmail", "v1", credentials=self._load_credentials(), cache_discovery=False)
 
-    def _get_managed_label_ids(self) -> set[str]:
+    def _load_labels(self) -> dict[str, str]:
         if self._label_cache is None:
             result = self._service.users().labels().list(userId="me").execute()
             self._label_cache = {
                 lbl["name"]: lbl["id"] for lbl in result.get("labels", [])
             }
+        return self._label_cache
+
+    def _get_managed_labels(self) -> dict[str, str]:
+        labels = self._load_labels()
         managed_names = {cat.value for cat in EmailCategory}
-        return {
-            label_id
-            for name, label_id in self._label_cache.items()
-            if name in managed_names
-        }
+        return {name: lid for name, lid in labels.items() if name in managed_names}
 
     def fetch_unread_unprocessed(self, max_results: int = 10) -> list[EmailMessage]:
-        query = "is:unread in:inbox"
+        managed_labels = self._get_managed_labels()
+        managed_label_ids = set(managed_labels.values())
+
+        # Exclude existing managed labels in the query to avoid fetching already processed threads.
+        exclusions = " ".join(
+            f"-label:{name.lower().replace('/', '-')}" for name in sorted(managed_labels)
+        )
+        query = f"is:unread in:inbox {exclusions}".strip()
         logger.info("Querying Gmail: %s", query)
 
-        response = (
-            self._service.users()
-            .messages()
-            .list(userId="me", q=query, maxResults=max_results * 2)
-            .execute()
-        )
-        raw_messages = response.get("messages", [])
-        if not raw_messages:
-            return []
-
-        managed_label_ids = self._get_managed_label_ids()
         emails: list[EmailMessage] = []
-        for item in raw_messages:
-            if len(emails) >= max_results:
-                break
-            msg = (
-                self._service.users()
-                .messages()
-                .get(userId="me", id=item["id"], format="full")
-                .execute()
-            )
-            if managed_label_ids.intersection(msg.get("labelIds", [])):
-                continue
-            headers = {
-                h["name"].lower(): h["value"]
-                for h in msg.get("payload", {}).get("headers", [])
+        page_token: str | None = None
+
+        while len(emails) < max_results:
+            list_kwargs: dict[str, Any] = {
+                "userId": "me",
+                "q": query,
+                "maxResults": max_results,
             }
-            emails.append(
-                EmailMessage(
-                    id=msg["id"],
-                    sender=headers.get("from", "(unknown)"),
-                    subject=headers.get("subject", "(no subject)"),
-                    snippet=msg.get("snippet", ""),
-                    body=_extract_body(msg.get("payload", {})),
+            if page_token:
+                list_kwargs["pageToken"] = page_token
+
+            response = self._service.users().messages().list(**list_kwargs).execute()
+            raw_messages = response.get("messages", [])
+            if not raw_messages:
+                break
+
+            for item in raw_messages:
+                if len(emails) >= max_results:
+                    break
+                msg = (
+                    self._service.users()
+                    .messages()
+                    .get(userId="me", id=item["id"], format="full")
+                    .execute()
                 )
-            )
+                if managed_label_ids.intersection(msg.get("labelIds", [])):
+                    continue
+                headers = {
+                    h["name"].lower(): h["value"]
+                    for h in msg.get("payload", {}).get("headers", [])
+                }
+                emails.append(
+                    EmailMessage(
+                        id=msg["id"],
+                        sender=headers.get("from", "(unknown)"),
+                        subject=headers.get("subject", "(no subject)"),
+                        snippet=msg.get("snippet", ""),
+                        body=_extract_body(msg.get("payload", {})),
+                    )
+                )
+
+            page_token = response.get("nextPageToken")
+            if not page_token:
+                break
+
         return emails
 
     def _get_or_create_label_id(self, label_name: str) -> str:
-        if self._label_cache is None:
-            result = self._service.users().labels().list(userId="me").execute()
-            self._label_cache = {
-                lbl["name"]: lbl["id"] for lbl in result.get("labels", [])
-            }
-
-        if label_name in self._label_cache:
-            return self._label_cache[label_name]
+        labels = self._load_labels()
+        if label_name in labels:
+            return labels[label_name]
 
         logger.info("Creating Gmail label: %s", label_name)
         created = (
@@ -178,7 +202,7 @@ class GmailClient:
             )
             .execute()
         )
-        self._label_cache[label_name] = created["id"]
+        labels[label_name] = created["id"]
         return created["id"]
 
     def apply_category_label(self, message_id: str, category: EmailCategory) -> None:

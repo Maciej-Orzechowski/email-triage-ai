@@ -33,15 +33,18 @@ def run_triage(
             results.append((email, analysis))
             if dry_run:
                 logger.info(
-                    "[DRY-RUN] '%s' -> %s (priority %d/5)",
-                    email.subject,
+                    "[DRY-RUN] message=%s -> %s (priority %d/5)",
+                    email.id,
                     analysis.category.value,
                     analysis.priority,
                 )
         except Exception:
-            logger.exception("Failed to analyze email '%s' (id=%s)", email.subject, email.id)
+            logger.exception("Failed to analyze message %s", email.id)
 
-    if dry_run or not results:
+    if not results:
+        raise RuntimeError(f"All {len(emails)} email analyses failed.")
+
+    if dry_run:
         return results
 
     # Send digest before labeling so a webhook failure does not hide emails from retries.
@@ -51,6 +54,6 @@ def run_triage(
         try:
             gmail.apply_category_label(email.id, analysis.category)
         except Exception:
-            logger.exception("Failed to apply label to email '%s' (id=%s)", email.subject, email.id)
+            logger.exception("Failed to apply label to message %s", email.id)
 
     return results

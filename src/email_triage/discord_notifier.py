@@ -1,4 +1,5 @@
 import logging
+import re
 import requests
 
 from email_triage.models import EmailAnalysis, EmailMessage
@@ -13,6 +14,8 @@ COLOR_NORMAL = 0x3498DB
 MAX_FIELDS_PER_EMBED = 25
 MAX_CHARS_PER_EMBED = 5500
 
+_DISCORD_MD_RE = re.compile(r"([\\\[\]()*_`~|>])")
+
 PRIORITY_BADGE = {
     5: "🔴 PILNE (5/5)",
     4: "🟠 WAŻNE (4/5)",
@@ -22,16 +25,28 @@ PRIORITY_BADGE = {
 }
 
 
+def _escape_discord_markdown(text: str) -> str:
+    return _DISCORD_MD_RE.sub(r"\\\1", text)
+
+
 def _format_field(email: EmailMessage, analysis: EmailAnalysis) -> dict:
     badge = PRIORITY_BADGE.get(analysis.priority, f"{analysis.priority}/5")
     action_txt = " | ⚡ Wymaga akcji" if analysis.action_required else ""
-    deadline_txt = f"\n📅 **Deadline:** {analysis.deadline}" if analysis.deadline else ""
+    deadline_txt = (
+        f"\n📅 **Deadline:** {_escape_discord_markdown(analysis.deadline)}"
+        if analysis.deadline
+        else ""
+    )
+
+    subject = _escape_discord_markdown(email.subject)
+    sender = _escape_discord_markdown(email.sender)
+    summary = _escape_discord_markdown(analysis.summary)
 
     field_name = f"{badge} • `{analysis.category.value}`{action_txt}"[:256]
     field_value = (
-        f"**{email.subject}**\n"
-        f"*Od:* {email.sender}\n"
-        f"{analysis.summary}"
+        f"**{subject}**\n"
+        f"*Od:* {sender}\n"
+        f"{summary}"
         f"{deadline_txt}"
     )[:1024]
 

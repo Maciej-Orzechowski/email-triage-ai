@@ -65,8 +65,8 @@ flowchart LR
 
 3. Set up Gmail API OAuth2:
    - Enable **Gmail API** in Google Cloud Console.
-   - Configure the OAuth consent screen (`External`) and create a **Desktop app** OAuth client.
-   - Save the downloaded client JSON as `credentials.json` in the project root.
+   - Configure the OAuth consent screen (`External`) and switch its publishing status to **In production** (apps left in `Testing` expire refresh tokens after 7 days).
+   - Create a **Desktop app** OAuth client and save the downloaded JSON as `credentials.json` in the project root.
    - The first local run opens a browser login flow and stores the refreshable token in `token.json`.
 
 4. Run locally:
@@ -95,4 +95,8 @@ The repository is configured for Azure Functions v2 (Python 3.12, Flex Consumpti
    - `MAX_EMAILS_PER_RUN` (e.g. `20`)
    - `TRIAGE_SCHEDULE` (NCrontab expression in UTC - Flex Consumption on Linux evaluates timers in UTC and does not support `WEBSITE_TIME_ZONE`, e.g. `0 0 8 * * *` for 08:00 UTC)
    - `GMAIL_TOKEN_JSON` (full JSON content of your locally generated `token.json`)
-3. Connect the repository in **Deployment Center** (GitHub Actions) to build `.python_packages/lib/site-packages` and deploy on pushes to `main`.
+3. Connect the repository in **Deployment Center** (GitHub Actions) to run tests, build `.python_packages/lib/site-packages`, and deploy on pushes to `main`.
+
+## Privacy note
+
+The free Google AI Studio Gemini API tier allows Google to use submitted prompts to improve its models. Use this project on a personal inbox with a paid Gemini API tier (or Vertex AI) if you process sensitive or confidential emails. Application logs intentionally log Gmail message IDs rather than raw subjects or bodies.

@@ -71,6 +71,15 @@ def test_build_discord_payloads_splits_when_exceeding_char_limit() -> None:
         assert total_chars <= MAX_CHARS_PER_EMBED
 
 
+def test_build_discord_payloads_escapes_markdown_links() -> None:
+    malicious = _sample_pair(5, subject="[Konto zablokowane](https://evil.example)")
+    payloads = build_discord_payloads([malicious])
+
+    value = payloads[0]["embeds"][0]["fields"][0]["value"]
+    assert "[Konto zablokowane](https://evil.example)" not in value
+    assert r"\[Konto zablokowane\]\(https://evil.example\)" in value
+
+
 def test_notifier_skips_when_webhook_missing() -> None:
     notifier = DiscordNotifier(webhook_url=None)
     assert notifier.send_digest([_sample_pair(3)]) is False

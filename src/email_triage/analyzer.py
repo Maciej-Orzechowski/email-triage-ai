@@ -40,7 +40,7 @@ class EmailAnalyzer:
             f"Treść:\n{content}"
         )
 
-        logger.info("Analyzing email '%s' with %s", email.subject, self._model)
+        logger.info("Analyzing message %s with %s", email.id, self._model)
 
         response = self._client.models.generate_content(
             model=self._model,

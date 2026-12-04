@@ -70,6 +70,29 @@ def test_pipeline_does_not_label_emails_when_discord_fails() -> None:
     assert gmail.labeled == []
 
 
+class FailingAnalyzer:
+    def analyze(self, email: EmailMessage) -> EmailAnalysis:
+        raise RuntimeError("API key invalid")
+
+
+def test_pipeline_raises_when_all_analyses_fail() -> None:
+    email = EmailMessage(id="msg-1", sender="hr@example.com", subject="Interview")
+    gmail = FakeGmailClient([email])
+    notifier = RecordingNotifier(gmail)
+
+    with pytest.raises(RuntimeError, match="All 1 email analyses failed"):
+        run_triage(
+            _settings(),
+            dry_run=False,
+            gmail=gmail,
+            analyzer=FailingAnalyzer(),
+            notifier=notifier,
+        )
+
+    assert notifier.sent_count == 0
+    assert gmail.labeled == []
+
+
 def test_pipeline_sends_discord_before_applying_labels() -> None:
     email = EmailMessage(id="msg-1", sender="hr@example.com", subject="Interview")
     gmail = FakeGmailClient([email])
