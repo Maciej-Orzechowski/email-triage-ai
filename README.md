@@ -2,7 +2,7 @@
 
 Scheduled Gmail triage tool built with Python, Google Gemini API, Gmail API (OAuth2), Discord Webhooks, and Microsoft Azure Functions.
 
-On each run, it pulls unread inbox messages that have not been processed yet, classifies them with Gemini into a typed Pydantic schema (category, priority 1-5, short summary, action flag, deadline), posts a prioritized summary embed to Discord, and then applies the matching `AI/*` label in Gmail.
+On each run, it pulls unread inbox messages that have not been processed yet, classifies them with Gemini into a typed Pydantic schema (category, priority 1-5, short summary, action flag, deadline), posts a prioritized summary embed to Discord (if configured), and then applies the matching `AI/*` label in Gmail. Prompts, labels, and digest summaries are currently in Polish.
 
 ![Discord Digest Example](docs/discord-digest.png)
 
@@ -81,7 +81,7 @@ flowchart LR
 pytest -v
 ```
 
-Unit tests run completely offline (no external API calls) and execute automatically on every push via GitHub Actions (`.github/workflows/ci.yml`).
+Unit tests run completely offline (no external API calls) and execute automatically on pushes to `main` and on pull requests via GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Azure Functions deployment
 
@@ -99,4 +99,4 @@ The repository is configured for Azure Functions v2 (Python 3.12, Flex Consumpti
 
 ## Privacy note
 
-Each processed message sends the sender, subject, and truncated plain-text body (up to 4000 characters) to the Gemini API, and posts the sender, subject, and AI summary to your Discord webhook. Application logs record Gmail message IDs rather than raw subjects or bodies. Review your Gemini API / Vertex AI terms before running this on sensitive or work mailboxes.
+Each processed message sends the sender, subject, and truncated plain-text body (up to 4000 characters) to the Gemini API, and (if configured) posts the sender, subject, and AI summary to your Discord webhook. Application logs record Gmail message IDs rather than raw subjects or bodies. Review your Gemini API / Vertex AI terms before running this on sensitive or work mailboxes.

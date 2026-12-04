@@ -125,10 +125,10 @@ class DiscordNotifier:
 
         payloads = build_discord_payloads(items)
         for payload in payloads:
+            # Avoid raise_for_status() and exception chaining: both expose the webhook URL/token in logs.
             try:
                 response = requests.post(self._webhook_url, json=payload, timeout=10)
             except requests.RequestException as exc:
-                # Suppress chained exception (`from None`) so the webhook URL/token is not logged.
                 raise RuntimeError(f"Discord webhook request failed ({type(exc).__name__}).") from None
             if not response.ok:
                 raise RuntimeError(f"Discord webhook failed with HTTP {response.status_code}.")

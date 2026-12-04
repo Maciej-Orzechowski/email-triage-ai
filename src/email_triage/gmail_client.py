@@ -15,7 +15,7 @@ from email_triage.models import EmailCategory, EmailMessage
 
 logger = logging.getLogger(__name__)
 
-# Least-privilege scope: read & modify labels without permanent delete access.
+# Narrowest Gmail scope that allows labeling messages (no permanent delete).
 SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 
 
@@ -128,7 +128,7 @@ class GmailClient:
         managed_labels = self._get_managed_labels()
         managed_label_ids = set(managed_labels.values())
 
-        # Exclude existing managed labels in the query to avoid fetching already processed threads.
+        # Query skips labeled messages; the labelIds check below is a fallback if search syntax differs.
         exclusions = " ".join(
             f"-label:{name.lower().replace('/', '-')}" for name in sorted(managed_labels)
         )
