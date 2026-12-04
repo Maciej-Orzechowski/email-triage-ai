@@ -99,4 +99,4 @@ The repository is configured for Azure Functions v2 (Python 3.12, Flex Consumpti
 
 ## Privacy note
 
-The free Google AI Studio Gemini API tier allows Google to use submitted prompts to improve its models. Use this project on a personal inbox with a paid Gemini API tier (or Vertex AI) if you process sensitive or confidential emails. Application logs intentionally log Gmail message IDs rather than raw subjects or bodies.
+Each processed message sends the sender, subject, and truncated plain-text body (up to 4000 characters) to the Gemini API, and posts the sender, subject, and AI summary to your Discord webhook. Application logs record Gmail message IDs rather than raw subjects or bodies. Review your Gemini API / Vertex AI terms before running this on sensitive or work mailboxes.

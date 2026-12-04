@@ -1,3 +1,6 @@
+import pytest
+import requests
+
 from email_triage.discord_notifier import (
     COLOR_IMPORTANT,
     COLOR_NORMAL,
@@ -83,3 +86,20 @@ def test_build_discord_payloads_escapes_markdown_links() -> None:
 def test_notifier_skips_when_webhook_missing() -> None:
     notifier = DiscordNotifier(webhook_url=None)
     assert notifier.send_digest([_sample_pair(3)]) is False
+
+
+def test_notifier_error_does_not_leak_webhook_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    secret_url = "https://discord.com/api/webhooks/123456/super-secret-token"
+
+    class _BadResponse:
+        ok = False
+        status_code = 403
+
+    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: _BadResponse())
+    notifier = DiscordNotifier(webhook_url=secret_url)
+
+    with pytest.raises(RuntimeError, match="HTTP 403") as exc_info:
+        notifier.send_digest([_sample_pair(3)])
+
+    assert secret_url not in str(exc_info.value)
+    assert "super-secret-token" not in str(exc_info.value)

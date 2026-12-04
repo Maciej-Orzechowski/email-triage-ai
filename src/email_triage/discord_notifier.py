@@ -126,7 +126,9 @@ class DiscordNotifier:
         payloads = build_discord_payloads(items)
         for payload in payloads:
             response = requests.post(self._webhook_url, json=payload, timeout=10)
-            response.raise_for_status()
+            if not response.ok:
+                # Avoid leaking the secret webhook URL/token via requests' default HTTPError message.
+                raise RuntimeError(f"Discord webhook failed with HTTP {response.status_code}.")
 
         logger.info("Sent Discord digest for %d emails (%d message(s))", len(items), len(payloads))
         return True
