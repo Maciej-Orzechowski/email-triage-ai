@@ -9,6 +9,10 @@ COLOR_URGENT = 0xE74C3C
 COLOR_IMPORTANT = 0xF39C12
 COLOR_NORMAL = 0x3498DB
 
+# Discord enforces max 25 fields and 6000 total characters per embed.
+MAX_FIELDS_PER_EMBED = 25
+MAX_CHARS_PER_EMBED = 5500
+
 PRIORITY_BADGE = {
     5: "🔴 PILNE (5/5)",
     4: "🟠 WAŻNE (4/5)",
@@ -18,7 +22,23 @@ PRIORITY_BADGE = {
 }
 
 
-def build_discord_payload(items: list[tuple[EmailMessage, EmailAnalysis]]) -> dict:
+def _format_field(email: EmailMessage, analysis: EmailAnalysis) -> dict:
+    badge = PRIORITY_BADGE.get(analysis.priority, f"{analysis.priority}/5")
+    action_txt = " | ⚡ Wymaga akcji" if analysis.action_required else ""
+    deadline_txt = f"\n📅 **Deadline:** {analysis.deadline}" if analysis.deadline else ""
+
+    field_name = f"{badge} • `{analysis.category.value}`{action_txt}"[:256]
+    field_value = (
+        f"**{email.subject}**\n"
+        f"*Od:* {email.sender}\n"
+        f"{analysis.summary}"
+        f"{deadline_txt}"
+    )[:1024]
+
+    return {"name": field_name, "value": field_value, "inline": False}
+
+
+def build_discord_payloads(items: list[tuple[EmailMessage, EmailAnalysis]]) -> list[dict]:
     sorted_items = sorted(items, key=lambda pair: pair[1].priority, reverse=True)
     max_priority = max(analysis.priority for _, analysis in sorted_items)
 
@@ -29,34 +49,51 @@ def build_discord_payload(items: list[tuple[EmailMessage, EmailAnalysis]]) -> di
     else:
         color = COLOR_NORMAL
 
-    fields = []
-    # Discord enforces a maximum of 25 fields per embed.
-    for email, analysis in sorted_items[:25]:
-        badge = PRIORITY_BADGE.get(analysis.priority, f"{analysis.priority}/5")
-        action_txt = " | ⚡ Wymaga akcji" if analysis.action_required else ""
-        deadline_txt = f"\n📅 **Deadline:** {analysis.deadline}" if analysis.deadline else ""
+    footer_text = "Automatycznie posegregowano i oznaczono etykietami w Gmailu"
+    base_title = f"📬 Podsumowanie skrzynki ({len(items)} nowych maili)"
+    overhead = len(base_title) + len(footer_text) + 32
 
-        field_name = f"{badge} • `{analysis.category.value}`{action_txt}"[:256]
-        field_value = (
-            f"**{email.subject}**\n"
-            f"*Od:* {email.sender}\n"
-            f"{analysis.summary}"
-            f"{deadline_txt}"
-        )[:1024]
+    chunks: list[list[dict]] = []
+    current_fields: list[dict] = []
+    current_chars = overhead
 
-        fields.append({"name": field_name, "value": field_value, "inline": False})
+    for email, analysis in sorted_items:
+        field = _format_field(email, analysis)
+        field_chars = len(field["name"]) + len(field["value"])
 
-    return {
-        "username": "Email Triage AI",
-        "embeds": [
+        if current_fields and (
+            len(current_fields) >= MAX_FIELDS_PER_EMBED
+            or current_chars + field_chars > MAX_CHARS_PER_EMBED
+        ):
+            chunks.append(current_fields)
+            current_fields = []
+            current_chars = overhead
+
+        current_fields.append(field)
+        current_chars += field_chars
+
+    if current_fields:
+        chunks.append(current_fields)
+
+    total_parts = len(chunks)
+    payloads: list[dict] = []
+    for idx, fields in enumerate(chunks, start=1):
+        title = base_title if total_parts == 1 else f"{base_title} ({idx}/{total_parts})"
+        payloads.append(
             {
-                "title": f"📬 Podsumowanie skrzynki ({len(items)} nowych maili)",
-                "color": color,
-                "fields": fields,
-                "footer": {"text": "Automatycznie posegregowano i oznaczono etykietami w Gmailu"},
+                "username": "Email Triage AI",
+                "embeds": [
+                    {
+                        "title": title,
+                        "color": color,
+                        "fields": fields,
+                        "footer": {"text": footer_text},
+                    }
+                ],
             }
-        ],
-    }
+        )
+
+    return payloads
 
 
 class DiscordNotifier:
@@ -71,8 +108,10 @@ class DiscordNotifier:
             logger.warning("DISCORD_WEBHOOK_URL is not configured; skipping notification.")
             return False
 
-        payload = build_discord_payload(items)
-        response = requests.post(self._webhook_url, json=payload, timeout=10)
-        response.raise_for_status()
-        logger.info("Sent Discord digest for %d emails", len(items))
+        payloads = build_discord_payloads(items)
+        for payload in payloads:
+            response = requests.post(self._webhook_url, json=payload, timeout=10)
+            response.raise_for_status()
+
+        logger.info("Sent Discord digest for %d emails (%d message(s))", len(items), len(payloads))
         return True

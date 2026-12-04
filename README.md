@@ -18,7 +18,9 @@ flowchart LR
 - Truncates email bodies to 4000 characters and strips HTML (`<script>`, `<style>`, markup) with BeautifulSoup before sending text to the model.
 - Skips messages that already have any managed `AI/*` label ID, avoiding duplicate processing without needing a separate database.
 - Isolates per-email errors inside the batch loop so one failed API call does not stop the remaining messages.
-- Supports `--dry-run` locally to preview classifications without touching Gmail labels or posting to Discord.
+- Splits long digests into multiple Discord messages so embeds stay under Discord's 25-field and 6000-character limits.
+- Sends the Discord digest before applying Gmail labels, so a webhook failure leaves emails unlabeled for retry on the next run.
+- Supports `--dry-run` locally (still reads Gmail and calls Gemini, but skips Gmail labeling and Discord notifications).
 
 ## Project structure
 
@@ -57,7 +59,7 @@ flowchart LR
    - `GEMINI_API_KEY` (from Google AI Studio)
    - `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`)
    - `DISCORD_WEBHOOK_URL`
-   - `MAX_EMAILS_PER_RUN` (up to 25 per Discord embed)
+   - `MAX_EMAILS_PER_RUN` (default: `10`)
 
 3. Set up Gmail API OAuth2:
    - Enable **Gmail API** in Google Cloud Console.
@@ -89,7 +91,6 @@ The repository is configured for Azure Functions v2 (Python 3.12, Flex Consumpti
    - `GEMINI_MODEL` (e.g. `gemini-3.5-flash-lite`)
    - `DISCORD_WEBHOOK_URL`
    - `MAX_EMAILS_PER_RUN` (e.g. `20`)
-   - `TRIAGE_SCHEDULE` (NCrontab expression, e.g. `0 0 9 * * *`)
-   - `WEBSITE_TIME_ZONE` (IANA timezone on Linux, e.g. `Europe/Warsaw`)
+   - `TRIAGE_SCHEDULE` (NCrontab expression in UTC - Flex Consumption on Linux evaluates timers in UTC and does not support `WEBSITE_TIME_ZONE`, e.g. `0 0 8 * * *` for 08:00 UTC)
    - `GMAIL_TOKEN_JSON` (full JSON content of your locally generated `token.json`)
 3. Connect the repository in **Deployment Center** (GitHub Actions) to build `.python_packages/lib/site-packages` and deploy on pushes to `main`.
